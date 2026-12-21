@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HFO Viewer Lite (web)</title>
+<link rel="icon" href="icon_lite.png">
+<style>
+:root { --ink:#1d2430; --mute:#6b7380; --line:#dfe3e8; --bg:#f5f6f8; --card:#fff; --acc:#0aa2c0; --acc2:#08869f; }
+* { box-sizing: border-box; }
+body { margin:0; font: 14px/1.4 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+header { display:flex; align-items:center; gap:14px; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); }
+header h1 { font-size:18px; margin:0; font-weight:600; }
+header .tag { color:var(--mute); font-size:12px; }
+header .right { margin-left:auto; color:var(--mute); font-size:12px; }
+header a { color:var(--acc2); }
+button, select, input { font: inherit; }
+button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:5px 12px; cursor:pointer; }
+button:hover { border-color:#b8c0ca; }
+button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+button.primary:hover { background:var(--acc2); }
+button:disabled { opacity:.45; cursor:default; }
+input[type=number] { width:76px; padding:3px 5px; border:1px solid var(--line); border-radius:5px; }
+select { padding:3px 5px; border:1px solid var(--line); border-radius:5px; background:#fff; }
+.hidden { display:none !important; }
+#start { max-width:720px; margin:60px auto; text-align:center; }
+#drop { border:2px dashed #b9c3cf; border-radius:14px; padding:60px 20px; background:#fff; cursor:pointer; }
+#drop.over { border-color:var(--acc); background:#eefafd; }
+#drop .plus { font-size:46px; color:var(--acc); line-height:1; }
+#drop h2 { margin:10px 0 4px; font-size:19px; }
+.mute { color:var(--mute); font-size:12.5px; }
+.hint { color:#9aa3ad; font-size:12px; margin-top:2px; text-align:center; }
+.hint.due { color:var(--acc2); font-weight:600; }
+.card select, .card input { max-width:100%; }
+#boot { margin-top:16px; }
+#app { display:grid; grid-template-columns: 290px 1fr; height: calc(100vh - 51px); }
+#side { overflow:auto; padding:12px; border-right:1px solid var(--line); background:var(--bg); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:12px; }
+.card h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); }
+.row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+.row label { flex:1; }
+#chanlist { max-height:220px; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:4px 6px; font-size:13px; }
+#chanlist label { display:block; white-space:nowrap; }
+#main { display:flex; flex-direction:column; min-width:0; }
+nav.tabs { display:flex; gap:2px; padding:8px 12px 0; background:var(--bg); border-bottom:1px solid var(--line); }
+nav.tabs button { border-radius:8px 8px 0 0; border-bottom:none; background:#eef0f3; }
+nav.tabs button.on { background:#fff; font-weight:600; }
+.pane { flex:1; display:flex; flex-direction:column; min-height:0; padding:10px 12px; background:#fff; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
+.bar .grow { flex:1; }
+canvas { display:block; width:100%; }
+.cv { flex:1; min-height:0; position:relative; }
+.cv canvas { position:absolute; inset:0; height:100%; }
+table { border-collapse:collapse; font-size:13px; }
+td, th { padding:3px 10px; border-bottom:1px solid var(--line); text-align:left; }
+.sw { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; flex:1; min-height:0; }
+.grid2 > div, .grid3 > div { display:flex; flex-direction:column; min-height:0; }
+.grid3 { display:grid; grid-template-columns: 1.15fr 1fr 230px; gap:12px; flex:1; min-height:0; }
+.lockrow { display:flex; align-items:center; justify-content:space-between; padding:4px 2px; font-size:13px; color:#9aa3ad; cursor:pointer; border-radius:5px; }
+.lockrow:hover { background:#f3f4f6; }
+.lock { width:13px; height:13px; vertical-align:-2px; margin-left:5px; opacity:.85; }
+button.locked { color:#9aa3ad; background:#f3f4f6; border-style:dashed; }
+h3.fold { cursor:pointer; user-select:none; margin-bottom:0 !important; }
+#lockCard { position:fixed; inset:0; z-index:12; display:flex; align-items:center; justify-content:center; background:rgba(20,28,38,.25); }
+#lockCard .box { background:#fff; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:16px 18px 16px 18px; max-width:360px; position:relative; font-size:14px; }
+#lockCard .x { position:absolute; top:4px; right:8px; border:none; background:none; font-size:18px; color:#6b7380; padding:2px 6px; }
+#tab-clusters { overflow:auto; }
+.cgrid { display:grid; grid-template-columns: 1fr 1.1fr; gap:14px; height:calc(100vh - 170px); min-height:600px; }
+.cgrid > div { display:flex; flex-direction:column; min-height:0; }
+.clev { display:grid; grid-template-columns: 1fr 1fr; gap:10px; flex:1; min-height:240px; }
+.clev > div { position:relative; }
+.clev canvas { position:absolute; inset:0; height:100%; }
+details.adv { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-top:12px; background:#fafbfc; }
+details.adv summary { cursor:pointer; font-weight:600; font-size:13px; }
+.chip { display:inline-block; font-size:12px; background:#e6f6fa; border-radius:10px; padding:1px 8px; }
+.chip b { cursor:pointer; margin-left:4px; }
+.info { position:relative; display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%;
+  border:1px solid #9aa3ad; color:#6b7380; font:italic 600 11px Georgia, serif; cursor:help; flex:none; }
+.info:hover::after, .info:focus::after { content:attr(data-tip); position:absolute; left:22px; top:-6px; z-index:20; width:300px; white-space:pre-line;
+  background:#34475a; color:#fff; font:13px/1.4 InterApp, -apple-system, "Segoe UI", Roboto, sans-serif; padding:8px 12px; border-radius:6px; box-shadow:0 6px 20px rgba(0,0,0,.2); }
+.toolgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; padding:6px 2px; }
+.tool { display:flex; align-items:center; gap:10px; padding:16px 14px; border:1px dashed #cfd5dc; border-radius:10px; background:#f7f8fa;
+  color:#9aa3ad; font-size:14px; cursor:pointer; }
+.tool:hover { background:#f0f2f5; }
+.tool .lock { width:18px; height:18px; margin:0; flex:none; }
+#menu { position:fixed; z-index:11; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,.15); padding:4px 0; min-width:220px; }
+#menu div { padding:6px 14px; cursor:pointer; }
+#menu div:hover { background:#eef6fa; }
+#menu div.off { color:#aab; cursor:default; background:none; }
+#menu hr { border:none; border-top:1px solid var(--line); margin:4px 0; }
+#segBox { position:fixed; inset:4vh 4vw; z-index:8; background:#fff; border-radius:12px; box-shadow:0 10px 40px rgba(0,0,0,.25); display:flex; flex-direction:column; padding:12px 16px; }
+#segBox .body { flex:1; display:grid; grid-template-columns: 1.3fr 1fr; gap:12px; min-height:0; }
+#segBox .body > div { display:flex; flex-direction:column; min-height:0; }
+#segStats { white-space:pre; font-size:12.5px; color:#3b4350; margin-top:6px; }
+#cvSignal { cursor:default; }
+.tftool { font-size:12.5px; margin-bottom:4px; }
+.tftool .r { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0; }
+.tftool input[type=number] { width:58px; padding:2px 4px; }
+.tftool select { padding:2px 4px; }
+.tftool .adv { display:none; background:#f6f8fa; border:1px solid var(--line); border-radius:6px; padding:4px 8px; margin-top:3px; }
+.tftool.open .adv { display:block; }
+.tftool .tg { cursor:pointer; color:var(--acc2); user-select:none; }
+#overlay { position:fixed; inset:0; background:rgba(20,28,38,.35); display:flex; align-items:center; justify-content:center; z-index:9; }
+#overlay .box { background:#fff; border-radius:12px; padding:18px 22px; width:380px; box-shadow:0 10px 40px rgba(0,0,0,.2); }
+.prog { height:8px; background:#e8ecf0; border-radius:4px; overflow:hidden; margin:10px 0 4px; }
+.prog > div { height:100%; width:0; background:var(--acc); transition:width .2s; }
+#toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#2b3340; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; z-index:10; }
+#toast.err { background:#b3261e; }
+</style>
+<style id="look">
+/* Brain Rhythm Studio look (as the desktop apps): navy banner, white panels with foldable sections,
+   teal accents, Inter.  Fonts: Inter (SIL Open Font License, fonts/OFL.txt). */
+@font-face { font-family: InterApp; src: url(fonts/Inter-Regular.otf); font-weight: 400; }
+@font-face { font-family: InterApp; src: url(fonts/Inter-Medium.otf); font-weight: 500; }
+@font-face { font-family: InterApp; src: url(fonts/Inter-SemiBold.otf); font-weight: 600; }
+:root { --ink:#475a6c; --mute:#6a7f95; --line:#e1e6ec; --bg:#f6f8fa; --card:#fff; --acc:#1f9fb3; --acc2:#198a9b;
+        --bar:#34475a; --rail:#2a3a4a; }
+body { font: 13px/1.45 InterApp, Inter, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+header { background: var(--bar); border-bottom: none; padding: 0 18px; height: 54px; gap: 12px; color: #fff; }
+header img.logo { width: 34px; height: 34px; }
+header h1 { font-size: 17px; font-weight: 600; color: #fff; letter-spacing: .1px; }
+header .tag { color: #b8c6d4; font-size: 12px; }
+header .right { color: #b8c6d4; font-size: 12px; border-left: 1px solid #4b5f73; padding-left: 14px; }
+header a { color: #9fdfe9; }
+#app { height: calc(100vh - 54px); grid-template-columns: 300px 1fr; }
+button { border: 1px solid #cfd8e1; background: #eef3f7; color: var(--ink); border-radius: 6px; padding: 5px 12px; }
+button:hover { background: #e3ebf1; border-color: #c2cdd8; }
+button.primary { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--acc2); }
+input[type=number], select, textarea { border: 1px solid #d5dde5; border-radius: 6px; padding: 4px 6px; background: #fff; color: var(--ink); }
+input[type=number]:focus, select:focus, textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 2px rgba(31,159,179,.15); }
+.mute { color: var(--mute); }
+/* left panel: white, sections with a teal chevron that fold */
+#side { background: #fff; border-right: 1px solid var(--line); padding: 4px 14px 16px; }
+#side .card { background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding: 4px 0 10px; margin: 0; }
+#side .card:first-child { border-top: none; }
+#side .card h3 { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13.5px; font-weight: 600;
+  text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; user-select: none; }
+#side .card h3::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--acc); border-bottom: 2px solid var(--acc);
+  transform: rotate(45deg); margin: 0 4px 3px 2px; transition: transform .15s; }
+#side .card.closed h3::before { transform: rotate(-45deg); margin: 0 4px 0 0; }
+#side .card.closed > :not(h3) { display: none !important; }
+#side .card h3 .count { font-weight: 400; color: var(--mute); font-size: 12px; }
+#recname { font-size: 17px; font-weight: 500 !important; color: var(--ink); word-break: break-all; }
+/* tabs: underlined, as the desktop */
+nav.tabs { background: #fff; border-bottom: 1px solid var(--line); padding: 0 14px; gap: 18px; }
+nav.tabs button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 2px 8px;
+  color: var(--mute); font-weight: 500; }
+nav.tabs button.on { background: none; color: var(--ink); border-bottom-color: var(--acc); font-weight: 600; }
+.pane.isempty > :not(.empty) { display: none !important; }
+.pane > .empty { display: none; }
+.pane.isempty > .empty { display: flex; flex: 1; align-items: center; justify-content: center; text-align: center; white-space: pre-line;
+  background: #eef1f4; color: #9aa8b6; font-size: 16px; border-radius: 8px; }
+.pane { background: var(--bg); padding: 12px 14px; }
+.pane .cv { background: #fff; border: 1px solid #e5eaf0; border-radius: 8px; box-shadow: 0 2px 10px rgba(52,71,90,.08); }
+/* check marks without a box: a teal tick when checked, a faint one under the mouse */
+#chanlist label.ck, .ck { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; padding: 2px 4px; border-radius: 5px; }
+.ck:hover { background: #f3f6f9; }
+.ck input { position: absolute; opacity: 0; width: 0; height: 0; }
+.ck .mark { width: 14px; height: 14px; flex: none; background: none; }
+.ck input:checked + .mark { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 L5.6 10.4 L11.6 3.6' fill='none' stroke='%231f9fb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center; }
+.ck:hover input:not(:checked) + .mark { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 L5.6 10.4 L11.6 3.6' fill='none' stroke='%23c9d3dd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center; }
+#chanlist { border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+/* the loaded channels: name (click: go there), eye (hide), lock */
+#viewlist { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px; user-select: none; }
+.vrow { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+.vrow:hover { background: #f3f6f9; }
+.vrow.sel { background: #e2f3f6; }
+.vrow .tk { width: 16px; height: 16px; flex: none; cursor: pointer; }
+.vrow .tk.on { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 L5.6 10.4 L11.6 3.6' fill='none' stroke='%231f9fb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center; }
+.vrow:hover .tk:not(.on) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 L5.6 10.4 L11.6 3.6' fill='none' stroke='%23c9d3dd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center; }
+.vrow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrow.hid .nm { color: #9aa8b6; }
+.vrow .ic { width: 16px; height: 16px; flex: none; opacity: 0; }
+.vrow:hover .ic, .vrow .ic.on { opacity: 1; }
+.vrow .ic svg { width: 16px; height: 16px; display: block; }
+#menu div:hover { background: #e2f3f6; }
+/* banner icons (email, download) with a note under the mouse */
+header .hic { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border-radius: 8px; color: #dbe5ee; text-decoration: none; flex: none; }
+header .hic:first-of-type { margin-left: 6px; }
+header .hic:hover { background: rgba(255,255,255,.1); color: #fff; }
+header .hic svg { width: 21px; height: 21px; }
+header .hic::after { content: attr(data-tip); position: absolute; top: 40px; right: 0; z-index: 30; width: max-content; max-width: 260px;
+  background: #34475a; color: #fff; font-size: 13px; line-height: 1.4; padding: 8px 12px; border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .12s .25s; }
+header .hic:hover::after, header .hic:focus::after { opacity: 1; }
+/* the recording header and the one-click round buttons */
+#side .card.rechead { text-align: center; padding: 14px 0 12px; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; background: #e2f3f6; color: var(--acc); margin: 0 auto 8px;
+  display: flex; align-items: center; justify-content: center; }
+.avatar svg { width: 32px; height: 32px; }
+#recname { text-align: center; }
+#recmeta { text-align: center; margin-top: 2px; }
+button.link { border: none; background: none; color: var(--acc); font-weight: 500; padding: 2px 4px; }
+button.link:hover { text-decoration: underline; background: none; }
+#roundRow { display: flex; justify-content: space-between; gap: 2px; margin-top: 12px; }
+.rnd { display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none; padding: 0; flex: 1; min-width: 0; }
+.rnd .ri { width: 38px; height: 38px; border-radius: 50%; background: #eef3f7; border: 1px solid #d5dde5; color: var(--bar);
+  display: flex; align-items: center; justify-content: center; transition: background .12s; }
+.rnd .ri svg { width: 19px; height: 19px; }
+.rnd .rl { font-size: 11.5px; color: var(--ink); }
+.rnd:hover { background: none; }
+.rnd:hover .ri { background: #e2f3f6; border-color: var(--acc); }
+.rnd.off .ri { color: #b9c4cf; background: #f3f5f8; border-color: #e3e8ee; }
+.rnd.off .rl { color: #b0bac5; }
+.rnd.off:hover .ri { background: #f3f5f8; border-color: #e3e8ee; }
+
+/* ---- tab bar: white, the selected tab teal on a light tint */
+nav.tabs { background: #ffffff; gap: 0; padding: 0 10px; }
+nav.tabs button { padding: 11px 20px 9px; }
+nav.tabs button:hover { color: var(--ink); background: #f5f8fa; }
+nav.tabs button.on { color: var(--acc2); background: #e6f5f7; border-bottom: 3px solid var(--acc); }
+/* ---- one-row navigation bar with '...' */
+.navbar { position: relative; display: flex; align-items: center; gap: 16px; flex-wrap: nowrap; background: #f1f4f7;
+  border: 1px solid #e4e9ee; border-radius: 8px; padding: 5px 6px 5px 8px; margin-bottom: 10px; min-width: 0; }
+.navbar .grow { flex: 1; }
+.ng { display: flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
+.ng .lab { color: var(--ink); }
+.nb { width: 34px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #fff; border-radius: 7px; }
+.nb.sm { width: 28px; height: 28px; font-size: 11px; }
+.nb svg { width: 16px; height: 16px; }
+.timebox { width: 92px !important; text-align: center; border: none !important; background: transparent !important; font-size: 14px; }
+.timebox::-webkit-inner-spin-button { display: none; }
+.lnk, select.linksel { border: none; background: none; color: var(--acc); font-weight: 600; padding: 2px 2px; cursor: pointer; }
+select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 L5 6.5 L8 3.5' fill='none' stroke='%231f9fb3' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right center / 9px; }
+.lnk:hover { background: none; text-decoration: underline; }
+.more { border: none; background: transparent; font-size: 20px; font-weight: 700; line-height: 1; padding: 0 10px 8px; color: var(--ink); }
+.more:hover { background: #e3ebf1; }
+.pop { position: absolute; z-index: 20; background: #fff; border: 1px solid #dfe6ec; border-radius: 10px; box-shadow: 0 10px 30px rgba(20,40,60,.16); padding: 8px 0; min-width: 240px; }
+#navPop { right: 4px; top: 44px; }
+#jumpPop { top: 44px; }
+.pop .prow { display: flex; align-items: center; gap: 8px; padding: 5px 14px; white-space: nowrap; }
+.pop .pitem { padding: 6px 14px; cursor: pointer; }
+.pop .pitem:hover { background: #e6f5f7; }
+.pop .pitem.off { color: #b0bac5; cursor: default; background: none; }
+.pop .pitem.on::before { content: "\2713  "; color: var(--acc); }
+.pop hr { border: none; border-top: 1px solid var(--line); margin: 6px 0; }
+#navOverflow:not(:empty) { padding: 2px 8px 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; display: flex; flex-direction: column; gap: 8px; }
+#navOverflow .ng { padding: 0 6px; }
+/* ---- side panel: narrower; the file name folds the details; panel hide */
+#app { grid-template-columns: 276px 1fr; }
+#app.nopanel { grid-template-columns: 1fr; }
+#app.nopanel #side { display: none; }
+.sidetop { display: flex; justify-content: flex-start; margin: -6px 0 2px; }
+.ptog { border: none; background: none; color: var(--mute); font-size: 20px; padding: 0 8px; }
+.ptog:hover { background: #eef3f7; color: var(--ink); }
+.namerow { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; text-align: left; }
+.namerow .chev { flex: none; width: 8px; height: 8px; margin: 9px 4px 0 2px; border-right: 2px solid var(--acc); border-bottom: 2px solid var(--acc); transform: rotate(45deg); transition: transform .15s; }
+.namerow.closed .chev { transform: rotate(-45deg); }
+#recname { text-align: left !important; font-size: 16px; }
+#recInfo { margin-top: 8px; }
+#recInfo.hidden { display: none; }
+#roundRow .rnd.more .ri { font-size: 15px; letter-spacing: 1px; font-weight: 700; }
+#roundStrip { display: flex; gap: 6px; padding: 8px 8px 8px 12px; align-items: flex-start; }
+#roundStrip.hidden { display: none; }
+#roundStrip .rnd { width: 62px; flex: none; }
+#roundStrip .x { border: none; background: none; font-size: 16px; color: var(--mute); padding: 2px 6px; }
+#exportPop { min-width: 290px; }
+/* ---- the floating vertical bar (left panel hidden) */
+#floatbar { position: fixed; left: 10px; top: 160px; z-index: 15; background: #fff; border: 1px solid #dfe6ec; border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(20,40,60,.14); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+#floatbar.hidden { display: none; }
+#floatbar button { display: flex; align-items: center; gap: 8px; border: none; background: none; border-radius: 8px; padding: 6px 8px; color: var(--bar); min-height: 36px; }
+#floatbar button:hover { background: #e6f5f7; }
+#floatbar button.off { color: #b9c4cf; }
+#floatbar button svg { width: 20px; height: 20px; flex: none; }
+#floatbar .nm { display: none; white-space: nowrap; font-size: 13px; color: var(--ink); }
+#floatbar.wide .nm { display: inline; }
+.modal { position: fixed; inset: 0; z-index: 8; background: rgba(20,28,38,.35); display: flex; align-items: center; justify-content: center; }
+.modal .mbox { position: absolute; inset: 4vh 4vw; background: #fff; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  display: flex; flex-direction: column; padding: 12px 16px; gap: 8px; }
+.modal .mhead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.modal .x { border: none; background: none; font-size: 20px; color: var(--mute); padding: 0 6px; }
+.modal .grow { flex: 1; }
+.modal .fbox { position: relative; inset: auto; width: min(520px, 92vw); max-height: 90vh; overflow: auto; gap: 10px; }
+.fbox fieldset { border: 1px solid var(--line, #dde3ea); border-radius: 8px; padding: 8px 12px 10px; margin: 0; }
+.fbox legend { font-weight: 600; padding: 0 4px; font-size: 13px; }
+.fbox .frow { display: flex; align-items: center; gap: 8px; margin: 5px 0; flex-wrap: wrap; }
+.fbox .frow > label:first-child { width: 86px; }
+.fbox input[type=number] { width: 72px; }
+.fbox .pre { font-size: 12px; padding: 2px 8px; }
+.fbox .foot { display: flex; gap: 8px; justify-content: flex-end; }
+#tourRing { position: fixed; z-index: 30; border-radius: 10px; box-shadow: 0 0 0 3px var(--acc), 0 0 0 9999px rgba(20,28,38,.38);
+  pointer-events: none; transition: all .25s ease; }
+#tourCard { position: fixed; z-index: 31; width: 300px; background: #fff; border-radius: 12px; padding: 14px 16px 12px;
+  box-shadow: 0 10px 34px rgba(0,0,0,.28); font-size: 13.5px; line-height: 1.45; }
+#tourCard h4 { margin: 0 0 6px; font-size: 14.5px; }
+#tourCard .tfoot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+#tourCard .dots { flex: 1; color: var(--mute); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo_dark.svg" class="logo" alt="" onerror="this.remove()">
+  <h1>HFO Viewer Lite</h1><span class="tag">web <span id="ver"></span> &middot; Brain Rhythm Studio</span>
+  <span class="right">Your recording is analysed in this browser and never uploaded. Research use only, not for clinical decisions.</span>
+  <button class="hic" id="btnTour" data-tip="Quick tour: the main steps in 30 seconds" style="border:none;background:none;cursor:pointer;padding:0;min-width:0">
+    <svg viewBox="0 0 24 24" style="width:21px;height:21px"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.6 Q9.8 7.2 12 7.2 Q14.4 7.2 14.4 9.4 Q14.4 11 12.6 11.8 Q12 12.1 12 13.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.1" fill="currentColor"/></svg></button>
+  <a class="hic" href="mailto:suliu0429@gmail.com?subject=HFO%20Viewer%20Lite%20(web)" data-tip="Email me: questions, ideas, problems">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 7 L12 13 L20.2 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg></a>
+  <a class="hic" href="https://github.com/fanstina/HFOViewer/releases?q=lite&amp;expanded=true" target="_blank" rel="noopener" data-tip="Get HFO Viewer Lite: the desktop app (Mac / Windows), with every tool">
+    <svg viewBox="0 0 24 24"><path d="M12 4 V14.5 M7.5 10 L12 14.5 L16.5 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 16 V19 H19.5 V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+</header>
+
+<section id="start">
+  <div id="drop">
+    <div class="plus">+</div>
+    <h2>Drop a recording here</h2>
+    <div class="mute">or click to choose files &middot; up to 500 MB
+      <span class="info" tabindex="0" onclick="event.stopPropagation()" style="vertical-align:-3px;margin-left:4px" data-tip="EDF, BrainVision (.vhdr + .eeg + .vmrk), EEGLAB (.set / .fdt), MATLAB (.mat), a data matrix (.csv, .tsv, .txt, .npy).&#10;BIDS: the recording with its side files, or a whole folder.">i</span></div>
+  </div>
+  <div style="margin-top:10px"><button id="btnFolder">Choose a folder (BIDS)...</button></div>
+  <input id="file" type="file" multiple class="hidden"
+    accept=".edf,.vhdr,.vmrk,.eeg,.set,.fdt,.mat,.csv,.tsv,.txt,.npy,.asc,.dat,.json">
+  <input id="folder" type="file" webkitdirectory multiple class="hidden">
+  <div id="boot" class="mute">Starting the analysis engine...</div>
+
+</section>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="card rechead">
+      <div class="sidetop"><button class="ptog" id="panelHide" title="Hide the left panel">&#8249;</button></div>
+      <div class="namerow" id="nameRow"><span class="chev"></span><div id="recname"></div></div>
+      <div id="recInfo">
+        <div id="recAvatar" class="avatar"></div>
+        <div id="recmeta" class="mute"></div>
+      </div>
+      <button id="btnClose" class="hidden">Close</button>
+      <div id="roundRow"></div>
+    </div>
+    <div class="card closed hidden" id="cardView">
+      <h3>Channels <span class="count" id="viewCount"></span></h3>
+      <div class="mute" style="margin-bottom:4px">&#10003; = used for analysis (click the mark; unchecked channels are also hidden). Click a name to go to that channel. The eye hides it from the view (it is still analysed); the lock keeps it as it is. Right-click for more.</div>
+      <div id="viewlist"></div>
+      <div class="row"><button id="chAll">All</button><button id="chNone">None</button><span class="grow"></span></div>
+    </div>
+    <div class="card closed" id="cardLoad">
+      <h3>Montage <span class="count">data type, montage, notch</span></h3>
+      <div class="row"><label>Data type</label><select id="dtype"><option value="ieeg">iEEG</option><option value="scalp">Scalp EEG</option></select></div>
+      <div class="row"><label style="flex:none">Montage</label><select id="montage" style="flex:1;min-width:0;width:100%"></select></div>
+      <div class="row"><label>Line-noise notch</label><select id="notch"><option value="0">none</option><option>50</option><option>60</option></select></div>
+      <div class="row"><button class="primary" id="btnLoad" style="flex:1">Apply</button></div>
+      <div id="loadHint" class="hint">Changed the data type, montage or notch? Press Apply.</div>
+    </div>
+    <div class="card closed" id="cardDetect">
+      <h3>Detection <span class="count" id="detHead"></span></h3>
+      <div class="row"><label>Band (Hz)</label><input type="number" id="pLo" step="10"> &ndash; <input type="number" id="pHi" step="10"></div>
+      <div class="row"><label>Threshold &times;</label><input type="number" id="pTh" step="0.5"></div>
+      <div class="row"><label>Window (samples)</label><input type="number" id="pWin" step="10"></div>
+      <div class="row"><label>Overlap (samples)</label><input type="number" id="pOv" step="10"></div>
+      <div class="row"><label>Detection</label><select id="pType"><option>All events</option><option>Spike-locked</option><option>Spikes with HFO</option></select></div>
+      <div class="row"><button class="primary" id="btnDetect" style="flex:1" disabled>Detect events</button></div>
+      <div id="detSummary" class="mute"></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <nav class="tabs">
+      <button data-tab="signal" class="on">Signal</button>
+      <button data-tab="events">Events</button>
+      <button data-tab="clusters">Clusters</button>
+      <button data-tab="tools">Tools</button>
+    </nav>
+
+    <div class="pane" id="tab-signal">
+      <div class="navbar" id="navbar">
+        <div class="ng" data-k="nav">
+          <button class="nb" id="tFirst" title="To the start"><svg viewBox="0 0 16 16"><path d="M3.5 3.5 V12.5 M12.5 3.5 L7 8 L12.5 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="nb" id="tPrev" title="One window back"><svg viewBox="0 0 16 16"><path d="M8 3.5 L3.5 8 L8 12.5 M12.5 3.5 L8 8 L12.5 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="nb" id="tStepB" title="A quarter window back"><svg viewBox="0 0 16 16"><path d="M10 3.5 L5.5 8 L10 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <input type="number" id="tPos" step="1" class="timebox" title="Start of the window shown (s)">
+          <button class="nb" id="tStepF" title="A quarter window forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 L10.5 8 L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="nb" id="tNext" title="One window forward"><svg viewBox="0 0 16 16"><path d="M8 3.5 L12.5 8 L8 12.5 M3.5 3.5 L8 8 L3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="nb" id="tLast" title="To the end"><svg viewBox="0 0 16 16"><path d="M12.5 3.5 V12.5 M3.5 3.5 L9 8 L3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="ng" data-k="jump"><span class="lab">Jump to:</span> <button class="lnk" id="jumpBtn">Events &#9662;</button>
+          <button class="nb sm" id="jPrev" title="Previous event">&#9664;</button><button class="nb sm" id="jNext" title="Next event">&#9654;</button></div>
+        <div class="ng" data-k="win"><span class="lab">Window:</span> <select id="tWin" class="linksel"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option></select></div>
+        <div class="ng" data-k="rows"><span class="lab">Rows:</span> <select id="tRows" class="linksel"><option>8</option><option selected>16</option><option>24</option><option>32</option></select></div>
+        <div class="ng" data-k="ch"><button class="nb" id="tUp" title="Channels up">&#9650;</button><button class="nb" id="tDown" title="Channels down">&#9660;</button><span class="mute" id="tInfo"></span></div>
+        <span class="grow"></span>
+        <div class="ng" data-k="sel"><span class="mute" id="selInfo"></span></div>
+        <button class="more" id="navMore" title="More: view filter, signal, gain, and what does not fit">&hellip;</button>
+        <div class="pop hidden" id="navPop">
+          <div id="navOverflow"></div>
+          <div class="prow"><b>View filter</b> <span class="mute">(display only, 0 = off)</span></div>
+          <div class="prow">High-pass <input type="number" id="vHp" value="0" min="0" step="1" style="width:64px"> Hz</div>
+          <div class="prow">Low-pass <input type="number" id="vLp" value="0" min="0" step="10" style="width:64px"> Hz</div>
+          <div class="prow">Notch <select id="vNotch"><option value="0">none</option><option value="50">50 Hz</option><option value="60">60 Hz</option></select></div>
+          <hr>
+          <div class="prow">Signal <select id="tWhich"><option value="raw">Raw</option><option value="filt">Band-passed</option></select></div>
+          <div class="prow">Gain <button id="tGain0">&minus;</button><button id="tGain1">+</button></div>
+        </div>
+        <div class="pop hidden" id="jumpPop">
+          <div class="pitem on">Events (detected)</div>
+          <hr>
+          <div class="prow">To time <input type="text" id="jTime" placeholder="seconds or h:mm:ss" style="width:140px"></div>
+        </div>
+      </div>
+      <div class="cv"><canvas id="cvSignal"></canvas></div>
+      <div class="mute">Click a channel to select it (Cmd / Shift: several) &middot; drag on a selected channel to look at that piece
+        (time-frequency map) &middot; right-click for more &middot; red: detected events (click to review) &middot; arrow keys: page through time.</div>
+    </div>
+
+    <div class="pane hidden" id="tab-events">
+      <div class="bar">
+        <button id="eFirst">|&lt;</button><button id="ePrev">&lt;</button>
+        <input type="number" id="eIdx" min="1" style="width:80px"> <span id="eOf" class="mute"></span>
+        <button id="eNext">&gt;</button><button id="eLast">&gt;|</button>
+        <span id="eSub"></span><strong id="eWhere"></strong>
+        <span class="grow"></span>
+        <button class="primary" id="eCluster">Cluster events</button>
+        <button id="eShow">Show in signal</button>
+      </div>
+      <div class="grid3">
+        <div><div class="mute">Waveform</div><div class="cv"><canvas id="cvEvent"></canvas></div></div>
+        <div><div class="tftool" id="tfToolE"></div><div class="cv"><canvas id="cvEventTf"></canvas></div></div>
+        <div><div class="mute">Events per channel</div><div class="cv"><canvas id="cvCounts"></canvas></div></div>
+      </div>
+    </div>
+
+    <div class="pane hidden" id="tab-clusters">
+      <div class="bar">
+        Clusters k <input type="number" id="cK" value="3" min="1" max="12" style="width:56px">
+        <span id="cFeats"></span>
+        TF basis <select id="cBasis" title="Time-frequency analysis behind SPB (H/L), f with max P/N and spectral entropy. Wavelet: the same three from a Morlet map (faster) plus five features of the map's strongest blob."><option value="stft">STFT</option><option value="wavelet">Wavelet (Morlet)</option></select>
+        <button class="locked" data-lock title="Desktop only">Auto (PCA)<img class="lock" src="lock.png" alt="locked"></button>
+        <button class="primary" id="btnCluster" disabled>Cluster</button>
+        <span class="mute" id="cBasisNote"></span>
+        <span class="grow"></span>
+        <label><input type="radio" name="cDim" value="2"> 2-D</label> <label><input type="radio" name="cDim" value="3" checked> 3-D</label>
+        x <select id="cX"></select> y <select id="cY"></select> <span id="cZw">z <select id="cZ"></select></span>
+        <button id="btnCsv" disabled>Export events (.csv)</button>
+      </div>
+      <div class="cgrid">
+        <div><div class="cv"><canvas id="cvScatter"></canvas></div>
+          <div class="mute">Drag: rotate (3-D) &middot; click a point or a row: select its cluster (Cmd / Shift: several) &middot; click empty space: all</div>
+          <table id="cTable" style="margin-top:6px"></table></div>
+        <div>
+          <div class="bar" style="margin:0 0 4px">
+            <b style="font-size:13px">Spatial distribution</b>
+            <label><input type="radio" name="spView" value="bars" checked> Map</label>
+            <label><input type="radio" name="spView" value="brain"> Brain (3-D)</label>
+            <span class="grow"></span>
+            <button id="btnBrain">Load brain...</button>
+          </div>
+          <div class="cv" id="spBars" style="flex:none;height:250px"><canvas id="cvSpatial"></canvas></div>
+          <div class="cv hidden" id="spBrain">
+            <canvas id="glBrain"></canvas><canvas id="cvBrainLab" style="pointer-events:none"></canvas>
+            <div id="brainEmpty" class="mute" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px">
+              No brain loaded. Press <b>&nbsp;Load brain...&nbsp;</b> (3D Slicer, FreeSurfer, iELVis or an electrode table).</div>
+          </div>
+          <div class="bar hidden" id="brainBar" style="margin-top:4px;font-size:12.5px">
+            View <select id="bView"><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="front">Front</option><option value="back">Back</option><option value="bottom">Bottom</option></select>
+            Brain <select id="bHemi"><option value="both">both</option><option value="l">left</option><option value="r">right</option></select>
+            Transparency <input type="range" id="bAlpha" min="0" max="95" value="55" style="width:90px">
+            <label><input type="checkbox" id="bLabels" checked> Labels</label>
+            <span class="grow"></span><span class="mute" id="brainNote"></span>
+          </div>
+          <div class="bar" style="margin:8px 0 4px">
+            <b style="font-size:13px" id="clEvTitle">Events</b>
+            <button id="clPrev">&#9664;</button><span id="clEvPos"></span><button id="clNext">&#9654;</button>
+            <span id="clChan"></span><span class="mute" id="clEvWhere"></span><span class="grow"></span>
+            <button id="clOpen">Open in Events tab</button><button id="clShow">Show in signal</button>
+          </div>
+          <div class="clev"><div><canvas id="cvClEvent"></canvas></div><div><canvas id="cvClTf"></canvas></div></div>
+        </div>
+      </div>
+      <details class="adv" id="projBox"><summary>Advanced &middot; Feature projections</summary>
+        <div class="mute" style="margin:4px 0">Rows: features; columns: the other features (n &times; n&minus;1). The selected clusters in front.</div>
+        <div style="position:relative"><canvas id="cvProj" style="width:100%;height:600px"></canvas></div>
+      </details>
+    </div>
+    <div class="pane hidden" id="tab-tools">
+      <div class="toolgrid">
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>File converter</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Template matching</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Auto feature selection</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Stereotyped events</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>TF maps of all channels</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Threshold statistics</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Time-locked epoching</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>HFO network mapping</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Electrode marker</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Make Cortical Surface</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Pre-processing blocks</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Batch detection</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Save / open workspace</span></div>
+        <div class="tool" data-lock><img class="lock" src="lock.png" alt="locked"><span>Export variables</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="fltBox" class="hidden modal"><div class="mbox fbox" role="dialog" aria-label="Filters">
+  <div class="mhead"><b>Filters</b><span class="grow"></span><button id="fltX" class="x" title="Close">&times;</button></div>
+  <fieldset><legend>1&nbsp; Display filter</legend>
+    <div class="mute">Changes only the traces you see (all channels). 0 = off.</div>
+    <div class="frow"><label>High-pass</label><input type="number" id="fHp" min="0" step="0.5"> Hz</div>
+    <div class="frow"><label>Low-pass</label><input type="number" id="fLp" min="0" step="10"> Hz</div>
+    <div class="frow"><label>Notch</label><select id="fVn"><option value="0">none</option><option value="50">50 Hz (and harmonics)</option><option value="60">60 Hz (and harmonics)</option></select></div>
+    <div class="frow"><label>Presets</label><button class="pre" data-p="0.5,70">EEG 0.5&ndash;70</button><button class="pre" data-p="80,250">Ripples 80&ndash;250</button><button class="pre" data-p="80,500">HFO 80&ndash;500</button><button class="pre" data-p="0,0">Off</button></div>
+  </fieldset>
+  <fieldset><legend>2&nbsp; Line-noise notch of the data</legend>
+    <div class="mute">Removes line noise from the data used for detection (not the file). Changing it reloads the channels.</div>
+    <div class="frow"><label>Notch</label><select id="fNotch"><option value="0">none</option><option value="50">50 Hz</option><option value="60">60 Hz</option></select></div>
+  </fieldset>
+  <fieldset><legend>3&nbsp; Detection band-pass</legend>
+    <div class="mute">The band the events are detected in (zero-phase FIR).</div>
+    <div class="frow"><label>Band</label><input type="number" id="fLo" min="1" step="5"> &ndash; <input type="number" id="fHi" min="1" step="5"> Hz</div>
+  </fieldset>
+  <div id="fltMsg" class="mute"></div>
+  <div class="foot"><button id="fltCancel">Cancel</button><button id="fltApply" class="primary">Apply</button></div>
+</div></div>
+<div id="specBox" class="hidden modal"><div class="mbox">
+  <div class="mhead"><b id="spTitle">Periodogram / spectrogram</b><span class="grow"></span>
+    <button id="spMat">Save .mat</button><button id="spClose" class="x" title="Close">&times;</button></div>
+  <div class="bar">
+    Method <select id="spMethod"><option value="welch">Welch (averaged periodogram)</option><option value="multitaper">Multitaper</option><option value="periodogram">Periodogram (one window)</option><option value="spectrogram">Spectrogram (STFT)</option></select>
+    <span id="spWinW">Window <input type="number" id="spWin" value="1" min="0.02" step="0.25" style="width:64px"> s
+    Overlap <input type="number" id="spOvl" value="50" min="0" max="95" step="5" style="width:56px"> %</span>
+    <span id="spNwW">NW <input type="number" id="spNw" value="3" min="1" max="20" step="0.5" style="width:56px"></span>
+    Data <select id="spRange"><option value="view">the window shown</option><option value="all">the whole recording</option></select>
+    Up to <input type="number" id="spFmax" value="200" min="1" step="10" style="width:70px"> Hz
+    <label class="ck" style="display:inline-flex"><input type="checkbox" id="spDb" checked><span class="mark"></span>dB</label>
+    <label class="ck" style="display:inline-flex"><input type="checkbox" id="spLog"><span class="mark"></span>log frequency</label>
+  </div>
+  <div class="cv" style="flex:1"><canvas id="cvSpec"></canvas></div>
+</div></div>
+<div id="tfmBox" class="hidden modal"><div class="mbox">
+  <div class="mhead"><b id="tfmTitle">Time-frequency maps</b><span class="grow"></span>
+    Up to <input type="number" id="tfmFmax" value="200" min="10" step="10" style="width:70px"> Hz
+    <button id="tfmMat">Save .mat</button><button id="tfmClose" class="x" title="Close">&times;</button></div>
+  <div class="cv" style="flex:1;overflow:auto" id="tfmWrap"><canvas id="cvTfm"></canvas></div>
+</div></div>
+<div id="floatbar" class="hidden"></div>
+<div class="pop hidden" id="roundStrip"></div>
+<div class="pop hidden" id="exportPop"></div>
+<div id="overlay" class="hidden"><div class="box">
+  <div id="ovTitle" style="font-weight:600">Working...</div>
+  <div class="prog"><div id="ovBar"></div></div>
+  <div class="mute" id="ovText"></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+<div id="menu" class="hidden"></div>
+<div id="lockCard" class="hidden"><div class="box"><button class="x" id="lockX" title="Close">&times;</button>
+  <img class="lock" src="lock.png" alt="" style="width:18px;height:18px;margin:0 6px 0 0;vertical-align:-3px">Desktop only. Please download the HFO Viewer Lite for more features.</div></div>
+<div id="infoBox" class="hidden" style="position:fixed;inset:0;z-index:9;background:rgba(20,28,38,.35);display:flex;align-items:center;justify-content:center">
+  <div class="box" style="background:#fff;border-radius:12px;padding:16px 20px;width:520px;box-shadow:0 10px 40px rgba(0,0,0,.2)">
+    <div style="font-weight:600;font-size:15px;margin-bottom:4px">About this data matrix</div>
+    <div class="mute" id="infoShape" style="margin-bottom:10px"></div>
+    <div class="row"><label>Sampling rate</label><input type="number" id="iFs" min="1" step="1" style="width:110px" placeholder="e.g. 1000"> Hz</div>
+    <div class="row"><label>Data type</label><select id="iType"><option value="ieeg">iEEG (intracranial)</option><option value="scalp">Scalp EEG</option></select></div>
+    <div class="row"><label>Units of the values</label><select id="iUnit"><option value="uV">µV</option><option value="mV">mV</option><option value="V">V</option></select></div>
+    <div class="row"><label><input type="checkbox" id="iT"> Swap rows and columns</label><span class="mute" id="iTnote"></span></div>
+    <div class="row" style="align-items:flex-start"><label>Channel names <span class="mute">(optional, comma-separated)</span></label></div>
+    <textarea id="iNames" rows="2" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px"></textarea>
+    <div class="row" style="margin-top:10px"><span style="flex:1"></span><button id="iCancel">Cancel</button><button class="primary" id="iOk">Open</button></div>
+  </div>
+</div>
+<div id="pickBox" class="hidden" style="position:fixed;inset:0;z-index:9;background:rgba(20,28,38,.35);display:flex;align-items:center;justify-content:center">
+  <div class="box" style="background:#fff;border-radius:12px;padding:16px 20px;width:520px;box-shadow:0 10px 40px rgba(0,0,0,.2)">
+    <div style="font-weight:600;font-size:15px;margin-bottom:8px">Which recording?</div>
+    <select id="pickList" size="8" style="width:100%"></select>
+    <div class="row" style="margin-top:10px"><span style="flex:1"></span><button id="pickCancel">Cancel</button><button class="primary" id="pickOk">Open</button></div>
+  </div>
+</div>
+<div id="brainBox" class="hidden" style="position:fixed;inset:0;z-index:9;background:rgba(20,28,38,.35);display:flex;align-items:center;justify-content:center">
+  <div class="box" style="background:#fff;border-radius:12px;padding:16px 20px;width:480px;box-shadow:0 10px 40px rgba(0,0,0,.2)">
+    <div style="font-weight:600;font-size:15px;margin-bottom:10px">Load brain</div>
+    <div class="row"><label style="flex:none;width:130px">Electrodes</label><button id="bFile">Choose file...</button><button id="bFolder">Choose folder...</button>
+      <span class="info" tabindex="0" data-tip="File: 3D Slicer scene (.mrb, .mrml), markups (.fcsv, .mrk.json) or an electrode table (.tsv, .csv).&#10;Folder: iELVis elec_recon (lh.pial / rh.pial + .mgrid / .LEPTO / elec .mat) or a folder saved from 3D Slicer.&#10;Read in this browser, nothing is uploaded.">i</span>
+      <span id="bSrc" class="mute"></span></div>
+    <div class="row"><label style="flex:none;width:130px">Cortex <span class="mute">(optional)</span></label><button id="bSubj">Choose folder...</button><button id="bSubjClear" class="hidden">Clear</button>
+      <span class="info" tabindex="0" data-tip="A FreeSurfer / FastSurfer subject folder: the cortex for Slicer electrodes or a table without surfaces.&#10;Only surf/lh.pial, surf/rh.pial and mri/orig.mgz are read.">i</span>
+      <span id="bSubjName" class="mute"></span></div>
+    <div class="row" style="margin-top:12px"><span class="grow"></span><button id="bCancel">Cancel</button><button class="primary" id="bLoad" disabled>Load</button></div>
+  </div>
+</div>
+<input id="fBrainFile" type="file" class="hidden" accept=".mrb,.mrml,.fcsv,.json,.tsv,.csv">
+<input id="fBrainDir" type="file" class="hidden" webkitdirectory multiple>
+<input id="fSubjDir" type="file" class="hidden" webkitdirectory multiple>
+<div id="segBox" class="hidden">
+  <div class="bar"><strong id="segTitle"></strong><span class="grow"></span>
+    Band-pass <input type="number" id="segLo" style="width:64px"> &ndash; <input type="number" id="segHi" style="width:64px"> Hz
+    <button id="segApply">Apply</button><button id="segClose">Close</button></div>
+  <div class="body">
+    <div><div class="cv"><canvas id="cvSeg"></canvas></div></div>
+    <div><div class="tftool" id="tfToolS"></div><div class="cv"><canvas id="cvSegTf"></canvas></div><div id="segStats"></div></div>
+  </div>
+</div>
+<script src="app.js?web-28"></script>
+</body>
+</html>
