@@ -335,7 +335,7 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
       <h3>Channels <span class="count" id="viewCount"></span></h3>
       <div class="mute" style="margin-bottom:4px">&#10003; = used for analysis (click the mark; unchecked channels are also hidden). Click a name to go to that channel. The eye hides it from the view (it is still analysed); the lock keeps it as it is. Right-click for more.</div>
       <div id="viewlist"></div>
-      <div class="row"><button id="chAll">All</button><button id="chNone">None</button><span class="grow"></span></div>
+      <div class="row"><button id="chAll">All</button><button id="chNone">None</button><button id="chHidOut" title="Leave every hidden channel out of the analysis (uncheck it)">Leave out hidden</button><span class="grow"></span></div>
     </div>
     <div class="card closed" id="cardLoad">
       <h3>Montage <span class="count">data type, montage, notch</span></h3>
@@ -593,6 +593,6 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
     <div><div class="tftool" id="tfToolS"></div><div class="cv"><canvas id="cvSegTf"></canvas></div><div id="segStats"></div></div>
   </div>
 </div>
-<script src="app.js?web-30"></script>
+<script src="app.js?web-31"></script>
 </body>
 </html>

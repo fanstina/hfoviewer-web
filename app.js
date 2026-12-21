@@ -6,7 +6,7 @@ const COLORS = ["#0aa2c0", "#e07b00", "#b55fd6", "#2e9e44", "#d23c3c", "#6d7fd8"
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- worker calls
-const BUILD = "web-30";
+const BUILD = "web-31";
 const worker = new Worker("worker.js?" + BUILD);
 let lastStatus = Date.now();
 let nextId = 1;
@@ -179,6 +179,11 @@ function loadDue(on) {
 }
 $("chAll").onclick = () => setChecked(S.info ? S.info.channels.map((_, i) => i) : [], true);
 $("chNone").onclick = () => setChecked(S.info ? S.info.channels.map((_, i) => i) : [], false);
+$("chHidOut").onclick = () => {
+  const hid = [...S.hidden].filter((c) => S.current.has(c));
+  if (!hid.length) return toast("No hidden channel is in the analysis.");
+  setChecked(hid, false);
+};
 $("montage").addEventListener("change", () => loadDue(true));
 $("notch").addEventListener("change", () => loadDue(true));
 $("btnClose").onclick = async () => {
@@ -355,6 +360,7 @@ function chanMenu(x, y, list) {
     null,
     [`Use ${what} (check)`, list.some((c) => !S.current.has(c)), () => setChecked(list, true)],
     [`Leave ${what} out (uncheck)`, list.some((c) => S.current.has(c)), () => setChecked(list, false)],
+    ["Leave out all hidden channels", [...S.hidden].some((c) => S.current.has(c)), () => $("chHidOut").click()],
     [`Lock ${what}`, list.some((c) => !S.locked.has(c)), () => lockChans(list, true)],
     [`Unlock ${what}`, list.some((c) => S.locked.has(c)), () => lockChans(list, false)],
     null,
