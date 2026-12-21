@@ -352,6 +352,10 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
       <div class="row"><label>Window (samples)</label><input type="number" id="pWin" step="10"></div>
       <div class="row"><label>Overlap (samples)</label><input type="number" id="pOv" step="10"></div>
       <div class="row"><label>Detection</label><select id="pType"><option>All events</option><option>Spike-locked</option><option>Spikes with HFO</option></select></div>
+      <div class="row" style="margin-top:4px"><b style="font-size:12.5px">Leave out artifacts</b>
+        <span class="info" tabindex="0" data-tip="Such candidates are not detected.&#10;Steps: a jump of the raw signal within 1-2 samples that carries most of its fast change (band-passing a jump rings like an HFO).&#10;Many channels: candidates at the same time (+/- 5 ms) on half or more of the analysed channels (shared through the reference or the amplifier).">i</span></div>
+      <div class="row"><label class="ck" style="display:inline-flex"><input type="checkbox" id="pArtStep" checked><span class="mark"></span>steps (raw jumps)</label></div>
+      <div class="row"><label class="ck" style="display:inline-flex"><input type="checkbox" id="pArtCom" checked><span class="mark"></span>the same time on many channels</label></div>
       <div class="row"><button class="primary" id="btnDetect" style="flex:1" disabled>Detect events</button></div>
       <div id="detSummary" class="mute"></div>
     </div>
@@ -525,6 +529,7 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
     <label class="ck" style="display:inline-flex"><input type="checkbox" id="spLog"><span class="mark"></span>log frequency</label>
   </div>
   <div class="cv" style="flex:1"><canvas id="cvSpec"></canvas></div>
+  <div id="spDiag" class="mute" style="font-size:12px"></div>
 </div></div>
 <div id="tfmBox" class="hidden modal"><div class="mbox">
   <div class="mhead"><b id="tfmTitle">Time-frequency maps</b><span class="grow"></span>
@@ -588,6 +593,6 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
     <div><div class="tftool" id="tfToolS"></div><div class="cv"><canvas id="cvSegTf"></canvas></div><div id="segStats"></div></div>
   </div>
 </div>
-<script src="app.js?web-28"></script>
+<script src="app.js?web-30"></script>
 </body>
 </html>

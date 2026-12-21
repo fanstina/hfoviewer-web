@@ -6,7 +6,7 @@ const COLORS = ["#0aa2c0", "#e07b00", "#b55fd6", "#2e9e44", "#d23c3c", "#6d7fd8"
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- worker calls
-const BUILD = "web-28";
+const BUILD = "web-30";
 const worker = new Worker("worker.js?" + BUILD);
 let lastStatus = Date.now();
 let nextId = 1;
@@ -199,6 +199,7 @@ async function loadChannels() {
     renderViewList();
     const p = S.info.params;
     $("pLo").value = p.filter_low; $("pHi").value = p.filter_high; $("pTh").value = p.param;
+    if (p.art_step_on !== undefined) { $("pArtStep").checked = !!p.art_step_on; $("pArtCom").checked = !!p.art_common_on; }
     $("pWin").value = p.wdLgth; $("pOv").value = p.overlap; $("pType").value = p.detection_type;
     $("btnDetect").disabled = false;
     $("detSummary").textContent = `${S.info.channels.length} channels loaded.`;
@@ -213,13 +214,16 @@ async function loadChannels() {
 $("btnDetect").onclick = async () => {
   try {
     await py("set_params", { d: { filter_low: +$("pLo").value, filter_high: +$("pHi").value, param: +$("pTh").value,
-      wdLgth: +$("pWin").value, overlap: +$("pOv").value, detection_type: $("pType").value } });
+      wdLgth: +$("pWin").value, overlap: +$("pOv").value, detection_type: $("pType").value,
+      art_step_on: $("pArtStep").checked, art_common_on: $("pArtCom").checked } });
     S.ev = await task("Detecting events", "detect");
     S.nDet = S.ev.n;
     S.cl = null; S.evIdx = 0; S.evPos = 0; S.evSub = null;
     const top = S.ev.n ? S.ev.counts.map((c, i) => [c, i]).sort((a, b) => b[0] - a[0]).slice(0, 3)
       .map(([c, i]) => `${S.info.channels[i]} (${c})`).join(", ") : "";
-    $("detSummary").innerHTML = `<b>${S.ev.n}</b> events` + (top ? `<br>most: ${esc(top)}` : "");
+    $("detSummary").innerHTML = `<b>${S.ev.n}</b> events` + (top ? `<br>most: ${esc(top)}` : "") +
+      (S.ev.artifacts ? `<br><span title="Settings: Leave out artifacts">${esc(S.ev.artifacts)}</span>` : "");
+    if (S.ev.artifacts) toast(`${S.ev.n} events; ${S.ev.artifacts}.`);
     $("btnCluster").disabled = !S.ev.n; $("btnCsv").disabled = !S.ev.n;
     if (S.ev.n) { showTab("events"); showEvent(0); } else drawSignal();
     drawCounts(); drawClusters(); syncRound();
@@ -1431,12 +1435,23 @@ function drawSpec() {
   const c = ctxOf("cvSpec"); if (!c) return;
   const { g, w, h } = c, L = 70, R = w - 20, T = 12, B = h - 34;
   const logf = $("spLog").checked, db = $("spDb").checked;
+  // what was analysed: helps to tell a drawing problem from data without signal
+  const dg = r.diag || {};
+  const flat = dg.flat || [];
+  let vr = "", mn = Infinity, mx = -Infinity;
+  for (const row of (r.method === "spectrogram" ? r.S : r.P)) for (const v of row) {
+    const d = r.method === "spectrogram" ? (v > -299 ? v : NaN) : (v > 0 ? 10 * Math.log10(v) : NaN);
+    if (d < mn) mn = d; if (d > mx) mx = d; }
+  if (mx >= mn) vr = ` · power ${Math.round(mn)} to ${Math.round(mx)} dB`;
+  $("spDiag").innerHTML = `${r.names.length} channel${r.names.length === 1 ? "" : "s"} · ${(+r.t0).toFixed(2)}-${(+r.t1).toFixed(2)} s` +
+    (dg.n ? ` · ${dg.n} samples at ${dg.fs} Hz` : "") + vr +
+    (flat.length ? ` · <b style="color:#b42318">no signal (flat) in ${esc(flat.slice(0, 6).join(", "))}${flat.length > 6 ? " ..." : ""}</b>` : "");
   if (r.method === "spectrogram") {
     const n = r.names.length, ph = (B - T) / n;
     r.names.forEach((nm, k) => {
       const sv = r.S[k].filter(Number.isFinite).sort((a, b) => a - b);
       const pc = (q) => sv[Math.min(sv.length - 1, Math.max(0, Math.round(q * (sv.length - 1))))] ?? 0;
-      const tf = { vals: r.S[k], rows: r.rows, cols: r.cols, f: r.f, t0: r.t[0], t1: r.t[r.t.length - 1], unit: "dB", log: logf, method: "stft",
+      const tf = { vals: r.S[k], rows: r.rows, cols: r.cols, f: r.f, t0: r.t[0], t1: r.t[r.t.length - 1], unit: "dB", log: logf, method: "stft", cmap: "jet",
                    lim: [pc(0.02), Math.max(pc(0.995), pc(0.02) + 1)] };      // (its own range, not the event maps' fixed one)
       heat(g, tf, L, T + k * ph + 2, R - L, ph - 6);
       g.fillStyle = "#475a6c"; g.font = "600 12px InterApp, sans-serif"; g.textAlign = "right"; g.fillText(nm, L - 8, T + k * ph + 14);
@@ -1470,10 +1485,10 @@ function drawSpec() {
   r.names.slice(0, 16).forEach((nm, k) => { g.fillStyle = COLORS[k % COLORS.length]; g.fillRect(R - 150, T + 8 + k * 16, 10, 3); g.fillStyle = "#475a6c"; g.fillText(nm, R - 134, T + 12 + k * 16); });
 }
 function heat(g, tf, x, y, w, h) {            // a TF / spectrogram image into a rectangle (row 0 = lowest frequency)
-  const lim = tf.lim || tfLimits(tf), cm = lut(S.tfd ? S.tfd.cmap : "jet");
+  const lim = tf.lim || tfLimits(tf), cm = lut(tf.cmap || (S.tfd ? S.tfd.cmap : "jet"));
   const img = g.createImageData(tf.cols, tf.rows);
   for (let r = 0; r < tf.rows; r++) for (let c2 = 0; c2 < tf.cols; c2++) {
-    const v = tf.vals[r * tf.cols + c2], q = Math.max(0, Math.min(255, Math.round((v - lim[0]) / (lim[1] - lim[0]) * 255)));
+    const v = tf.vals[r * tf.cols + c2], q0 = Math.round((v - lim[0]) / (lim[1] - lim[0]) * 255), q = Number.isFinite(q0) ? Math.max(0, Math.min(255, q0)) : 0;
     const o = ((tf.rows - 1 - r) * tf.cols + c2) * 4; img.data[o] = cm[q][0]; img.data[o + 1] = cm[q][1]; img.data[o + 2] = cm[q][2]; img.data[o + 3] = 255;
   }
   const off = document.createElement("canvas"); off.width = tf.cols; off.height = tf.rows; off.getContext("2d").putImageData(img, 0, 0);
