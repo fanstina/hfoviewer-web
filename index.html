@@ -289,6 +289,27 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
 #tourCard h4 { margin: 0 0 6px; font-size: 14.5px; }
 #tourCard .tfoot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 #tourCard .dots { flex: 1; color: var(--mute); font-size: 12px; }
+
+/* phones: header on two rows; ask to turn the phone sideways once a recording is open */
+#rotateHint { display:none; }
+header h1 { white-space:nowrap; }
+@media (max-width: 1000px) { header .tag { display:none; } header .right { min-width:0; } }
+@media (max-width: 700px) {
+  header { height:auto; flex-wrap:wrap; padding:8px 12px; gap:4px 10px; }
+  header img.logo { width:30px; height:30px; }
+  header h1 { white-space:nowrap; font-size:16px; }
+  header .tag { display:none; }
+  header .right { order:9; flex:1 0 100%; margin:0; border-left:none; padding:2px 0 4px; font-size:11.5px; line-height:1.4; }
+  header .hic:first-of-type { margin-left:auto; }
+  header .hic::after { display:none; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  #app:not(.hidden) ~ #rotateHint { display:flex; position:fixed; inset:0; z-index:60; flex-direction:column; align-items:center;
+    justify-content:center; gap:16px; padding:32px; text-align:center; background:rgba(28,40,52,.96); color:#fff; font-size:16px; line-height:1.5; }
+  #rotateHint svg { width:64px; height:64px; animation:rotHint 2.4s ease-in-out infinite; }
+  #rotateHint button { margin-top:6px; padding:8px 18px; border-radius:999px; border:1px solid rgba(255,255,255,.5); background:none; color:#fff; font-size:14px; }
+}
+@keyframes rotHint { 0%,30% { transform:rotate(0) } 60%,100% { transform:rotate(-90deg) } }
 </style>
 </head>
 <body>
@@ -594,5 +615,10 @@ select.linksel { appearance: none; -webkit-appearance: none; padding-right: 14px
   </div>
 </div>
 <script src="app.js?web-31"></script>
+<div id="rotateHint" role="dialog" aria-label="Turn your phone sideways">
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3"><rect x="20" y="6" width="24" height="52" rx="4"/><path d="M29 51 H35"/></svg>
+  <div>Turn your phone sideways to view the recording.</div>
+  <button type="button" onclick="this.parentNode.remove()">Continue anyway</button>
+</div>
 </body>
 </html>
